@@ -1,67 +1,334 @@
-<div style="display:flex;flex-direction:column;gap:10px;padding:1rem 0;">
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button id="startBtn" onclick="startCamera()"
-            style="background:var(--color-background-info);color:var(--color-text-info);border:none;padding:8px 16px;border-radius:var(--border-radius-md);font-size:14px;font-weight:500;cursor:pointer;">Start
-            Camera</button>
-        <button onclick="clearDraw()"
-            style="padding:8px 16px;border-radius:var(--border-radius-md);font-size:14px;cursor:pointer;">Clear</button>
-        <button onclick="recognizeText()"
-            style="padding:8px 16px;border-radius:var(--border-radius-md);font-size:14px;cursor:pointer;">AI Recognize
-            ↗</button>
-        <button onclick="toggleFullScreen()"
-            style="padding:8px 16px;border-radius:var(--border-radius-md);font-size:14px;cursor:pointer;">Full
-            Screen</button>
-        <input type="color" id="color1" value="#818cf8" title="Hand 1"
-            style="width:26px;height:26px;border:none;border-radius:50%;cursor:pointer;padding:0;">
-        <input type="color" id="color2" value="#f43f5e" title="Hand 2"
-            style="width:26px;height:26px;border:none;border-radius:50%;cursor:pointer;padding:0;">
-        <input type="range" id="sizeRange" min="2" max="20" value="5" style="width:70px;" title="Brush size">
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;">
-        <div id="dot" style="width:9px;height:9px;border-radius:50%;background:#ccc;flex-shrink:0;"></div>
-        <span id="stxt" style="font-size:12px;color:var(--color-text-secondary);">Camera off</span>
-        <div style="margin-left:auto;display:flex;gap:6px;">
-            <span id="g1"
-                style="font-size:12px;padding:2px 8px;border-radius:20px;background:var(--color-background-secondary);">H1
-                —</span>
-            <span id="g2"
-                style="font-size:12px;padding:2px 8px;border-radius:20px;background:var(--color-background-secondary);">H2
-                —</span>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sling Ring - Sorcerer Supreme Experience</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #fbbf24; /* Gold */
+            --color-secondary: #818cf8; /* Indigo */
+            --color-accent: #f43f5e; /* Rose */
+            --bg-dark: #06060c;
+            --glass-bg: rgba(15, 15, 25, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --radius-lg: 24px;
+            --radius-md: 12px;
+            --font-main: 'Outfit', sans-serif;
+            --font-mono: 'Inter', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg-dark);
+            color: #fff;
+            font-family: var(--font-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- HUD Layout --- */
+        #app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #container {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            overflow: hidden;
+        }
+
+        canvas, video {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        #video {
+            transform: scaleX(-1);
+            opacity: 0.25;
+            filter: contrast(1.1) brightness(0.8);
+        }
+
+        /* --- HUD Controls --- */
+        .hud-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+        }
+
+        .hud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .hud-title {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--color-primary);
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+        }
+
+        .hud-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--glass-bg);
+            padding: 8px 16px;
+            border-radius: 100px;
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(12px);
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        #dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ccc;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .hud-center {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #overlay-msg {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 32px;
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(4px);
+            transition: opacity 0.5s ease;
+        }
+
+        .hud-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: auto;
+        }
+
+        .hud-controls {
+            display: flex;
+            gap: 12px;
+            background: var(--glass-bg);
+            padding: 12px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(16px);
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-family: var(--font-main);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--color-primary);
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.2);
+            transform: translateY(-1px);
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, var(--color-primary), #d97706);
+            color: #000;
+            border: none;
+            font-weight: 600;
+        }
+
+        #startBtn:hover {
+            box-shadow: 0 0 25px rgba(251, 191, 36, 0.4);
+        }
+
+        .gesture-legend {
+            background: var(--glass-bg);
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(16px);
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            font-size: 13px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .legend-item strong { color: #fff; }
+
+        .hand-indicators {
+            display: flex;
+            gap: 12px;
+            position: absolute;
+            top: 80px;
+            right: 24px;
+        }
+
+        .hand-badge {
+            background: var(--glass-bg);
+            padding: 6px 14px;
+            border-radius: 100px;
+            border: 1px solid var(--glass-border);
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        /* --- Inputs --- */
+        input[type="color"] {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            background: none;
+            overflow: hidden;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: 2px solid rgba(255,255,255,0.2); border-radius: 50%; }
+
+        input[type="range"] {
+            width: 80px;
+            accent-color: var(--color-primary);
+        }
+
+        #aiResult {
+            position: absolute;
+            top: 130px;
+            left: 24px;
+            max-width: 300px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            backdrop-filter: blur(12px);
+            display: none;
+            animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .ai-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--color-primary); margin-bottom: 4px; }
+        .ai-text { font-size: 15px; line-height: 1.4; color: #fff; font-weight: 300; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="container">
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="bgC"></canvas>
+            <canvas id="drawC"></canvas>
+            <canvas id="portalC"></canvas>
+            <canvas id="handC"></canvas>
+        </div>
+
+        <div class="hud-overlay">
+            <header class="hud-header">
+                <div class="hud-title">Sling Ring</div>
+                <div class="hud-status">
+                    <div id="dot"></div>
+                    <span id="stxt">Camera off</span>
+                </div>
+            </header>
+
+            <div class="hand-indicators">
+                <span id="g1" class="hand-badge">H1 —</span>
+                <span id="g2" class="hand-badge">H2 —</span>
+            </div>
+
+            <div id="aiResult">
+                <div class="ai-label">Orb of Revelation</div>
+                <p id="aiText" class="ai-text"></p>
+            </div>
+
+            <div class="hud-center">
+                <div id="overlay-msg">
+                    <h2 style="margin-bottom:12px; font-weight:400;">Ready to conjure?</h2>
+                    <p style="opacity:0.6; font-size:14px; margin-bottom:24px;">Activate the camera to begin your training.</p>
+                    <button id="startBtn" onclick="startCamera()" style="margin: 0 auto;">
+                        <span>Start Camera</span>
+                    </button>
+                </div>
+            </div>
+
+            <footer class="hud-footer">
+                <div class="hud-controls">
+                    <button onclick="clearDraw()">
+                        <span>Clear</span>
+                    </button>
+                    <button onclick="recognizeText()" title="AI Recognition">
+                        <span>Recognize ↗</span>
+                    </button>
+                    <button onclick="toggleFullScreen()" title="Fullscreen">
+                        <span>⛶</span>
+                    </button>
+                    <div style="display:flex; align-items:center; gap:8px; margin-left:12px; border-left:1px solid rgba(255,255,255,0.1); padding-left:12px;">
+                        <input type="color" id="color1" value="#818cf8" title="Hand 1 Energy">
+                        <input type="color" id="color2" value="#f43f5e" title="Hand 2 Energy">
+                        <input type="range" id="sizeRange" min="2" max="25" value="6" title="Energy Thickness">
+                    </div>
+                </div>
+
+                <div class="gesture-legend">
+                    <div class="legend-item"><span>☝️</span> <strong>Draw</strong></div>
+                    <div class="legend-item"><span>✌️</span> <strong>Lift</strong></div>
+                    <div class="legend-item"><span>✊</span> <strong>Summon Portal</strong></div>
+                    <div class="legend-item"><span>🤚</span> <strong>Close Portal</strong></div>
+                    <div class="legend-item" style="grid-column: span 2; border-top:1px solid rgba(255,255,255,0.05); padding-top:8px; justify-content: center;">
+                        <span>✨ Both tips touch = Clear Screen</span>
+                    </div>
+                </div>
+            </footer>
         </div>
     </div>
 
-    <div id="container"
-        style="position:relative;width:100%;aspect-ratio:16/9;background:#060612;border-radius:var(--border-radius-lg);overflow:hidden;border:0.5px solid var(--color-border-tertiary);">
-        <video id="video"
-            style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:0.3;"
-            autoplay playsinline muted></video>
-        <canvas id="bgC" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
-        <canvas id="drawC" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
-        <canvas id="portalC" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
-        <canvas id="handC" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
-        <div id="overlay"
-            style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;">
-            <span style="font-size:14px;color:#fff;opacity:0.45;">Click Start Camera</span>
-            <span style="font-size:12px;color:#fff;opacity:0.25;">✊ Fist = portal &nbsp;•&nbsp; ☝️ Draw &nbsp;•&nbsp; ✌️
-                Pause &nbsp;•&nbsp; 🤚 Palm = close</span>
-        </div>
-    </div>
-
-    <div
-        style="background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 14px;font-size:12px;color:var(--color-text-secondary);display:flex;gap:12px;flex-wrap:wrap;">
-        <span>☝️ = <strong style="color:var(--color-text-primary);">Draw</strong></span>
-        <span>✌️ = <strong style="color:var(--color-text-primary);">Lift pen</strong></span>
-        <span>✊ = <strong style="color:var(--color-text-primary);">Open portal</strong></span>
-        <span>🤚 = <strong style="color:var(--color-text-primary);">Close portal</strong></span>
-        <span>Both tips touch = <strong style="color:var(--color-text-primary);">Clear</strong></span>
-    </div>
-
-    <div id="aiResult"
-        style="display:none;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:10px 14px;">
-        <p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 3px;">AI recognized:</p>
-        <p id="aiText" style="font-size:15px;font-weight:500;margin:0;color:var(--color-text-primary);"></p>
-    </div>
-</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
